@@ -30,7 +30,7 @@ GRANT SELECT ON v_empleados_area, v_area TO rol_empleado;
 
 -- rol_rrhh
 GRANT SELECT (salario) ON usuario TO rol_rrhh;
-GRANT SELECT ON v_usuario_detalle, v_sucursal, v_sucursal_area, v_area_empleado TO rol_rrhh;
+GRANT SELECT ON v_usuario_detalle, v_sucursal TO rol_rrhh;
 GRANT INSERT (id_rol, nombre, correo, telefono, salario, estado, id_area, supervisor)
   ON usuario TO rol_rrhh;
 GRANT UPDATE (id_rol, nombre, correo, telefono, salario, estado, id_area, supervisor)
@@ -56,7 +56,7 @@ GRANT INSERT (id_area, id_movimiento, costo, motivo) ON movimiento_interno TO ro
 
 --gerente
 GRANT SELECT ON venta, detalles_venta, servicio, paquete, contenido_paquete, movimiento_interno, movimiento_catalogo TO rol_gerente;
-GRANT SELECT ON v_sucursal, v_sucursal_area, v_area, v_venta_resumen, v_detalle_venta,
+GRANT SELECT ON v_sucursal,v_area, v_venta_resumen, v_detalle_venta,
                 v_paquete_servicio, v_contenido_paquete, v_movimiento_detalle, v_movimientos_area TO rol_gerente;
 
 --Ceo

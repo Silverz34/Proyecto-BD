@@ -26,20 +26,12 @@ JOIN sucursal s ON s.id = a.id_sucursal;
 CREATE VIEW v_area WITH (security_invoker = true) AS
 SELECT a.id, a.nombre,
        a.id_sucursal, s.nombre AS sucursal,
-       MAX(u.id) FILTER (WHERE u.supervisor IS TRUE) AS id_supervisor,
        MAX(u.nombre) FILTER (WHERE u.supervisor IS TRUE) AS supervisor,
        COUNT(u.id) FILTER (WHERE u.supervisor IS FALSE) AS empleados
 FROM area a
 JOIN sucursal s ON s.id = a.id_sucursal
 LEFT JOIN usuario u ON u.id_area = a.id
 GROUP BY a.id, s.nombre;
-
--- Sucursal con su gente
-CREATE VIEW v_sucursal WITH (security_invoker= true) AS
-SELECT s.id, s.nombre, s.ubicacion,
-    g.id AS id_gerente, g.nombre AS gerente
-FROM sucursal s
-LEFT JOIN usuario g ON g.id_sucursal = s.id;
 
 
 -- ==== PARA VENTAS DE LA EMPRESA ====
@@ -53,7 +45,6 @@ SELECT dv.id, dv.id_venta,
        dv.cantidad, dv.precio,
        dv.cantidad * dv.precio AS subtotal
 FROM detalles_venta dv
-JOIN venta v ON v.id = dv.id_venta
 LEFT JOIN servicio s ON s.id = dv.id_servicio
 LEFT JOIN paquete p ON p.id = dv.id_paquete;
 
@@ -102,15 +93,15 @@ GROUP BY area, sucursal;
 
 -- SUCURSALES
 
--- Saca cada sucursal con el conteo de áreas que tiene
-CREATE VIEW v_sucursal_area WITH (security_invoker = true) AS
-SELECT
-	s.id, s.nombre, s.ubicacion,
-	COUNT(a.id) AS areas
+CREATE VIEW v_sucursal WITH (security_invoker = true) AS
+SELECT s.id, s.nombre, s.ubicacion,
+       MAX(g.nombre) FILTER (WHERE r.nombre = 'GERENTE') AS gerente,
+       COUNT(DISTINCT a.id) AS areas
 FROM sucursal s
-LEFT JOIN area a ON s.id = a.id_sucursal
+LEFT JOIN area a ON a.id_sucursal = s.id
+LEFT JOIN usuario g ON g.id_sucursal = s.id
+LEFT JOIN rol r ON r.id = g.id_rol
 GROUP BY s.id;
-
 
 
 -- PAQUETES Y SERVICIOS
