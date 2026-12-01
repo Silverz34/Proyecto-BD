@@ -17,19 +17,18 @@ $$;
 
 CREATE OR REPLACE FUNCTION sucursal_actual() RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-SET row_level_security = off AS $$
 	SELECT COALESCE(id_sucursal, sucursal_de_area(id_area))
 	FROM usuario WHERE id = usuario_actual()
 $$;
 
 CREATE OR REPLACE FUNCTION area_actual() RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
- SELECT id_area FROM usuario WHERE id = usuario_actual()
+    SELECT id_area FROM usuario WHERE id = usuario_actual()
 $$;
 
 CREATE OR REPLACE FUNCTION es_supervisor() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-	SELECT COALESCE((SELECT supervisor FROM usuario WHERE id = usuario_actual()), false)
+	SELECT COALESCE((SELECT supervisor FROM usuario WHERE id = usuario_actual()), false);
 $$;
 
 REVOKE EXECUTE ON FUNCTION usuario_actual(), sucursal_de_area(uuid), sucursal_actual(),
