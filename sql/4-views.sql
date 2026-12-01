@@ -22,15 +22,17 @@ FROM usuario u
 JOIN area a ON a.id = u.id_area
 JOIN sucursal s ON s.id = a.id_sucursal;
 
--- Areas con su sucursal y supervisor xd
+-- unificacion de informacion en areas
 CREATE VIEW v_area WITH (security_invoker = true) AS
 SELECT a.id, a.nombre,
-    a.id_sucursal, s.nombre AS sucursal,
-    sup.id AS id_supervisor,
-    sup.nombre AS supervisor
+       a.id_sucursal, s.nombre AS sucursal,
+       MAX(u.id) FILTER (WHERE u.supervisor IS TRUE) AS id_supervisor,
+       MAX(u.nombre) FILTER (WHERE u.supervisor IS TRUE) AS supervisor,
+       COUNT(u.id) FILTER (WHERE u.supervisor IS FALSE) AS empleados
 FROM area a
 JOIN sucursal s ON s.id = a.id_sucursal
-LEFT JOIN usuario sup ON sup.id_area = a.id AND sup.supervisor IS TRUE;
+LEFT JOIN usuario u ON u.id_area = a.id
+GROUP BY a.id, s.nombre;
 
 -- Sucursal con su gente
 CREATE VIEW v_sucursal WITH (security_invoker= true) AS
@@ -109,16 +111,7 @@ FROM sucursal s
 LEFT JOIN area a ON s.id = a.id_sucursal
 GROUP BY s.id;
 
-CREATE VIEW v_area_empleado WITH (security_invoker = true) AS
-SELECT
-	a.id, a.nombre,
-	s.id as sucursal,
-	MAX(u.nombre) FILTER (WHERE u.supervisor = true) AS supervisor,
-	COUNT(u.id) FILTER (WHERE u.supervisor= false) AS empleados
-FROM area a
-JOIN sucursal s ON a.id_sucursal = s.id
-LEFT JOIN usuario u ON a.id = u.id_area
-GROUP BY a.id, s.id;
+
 
 -- PAQUETES Y SERVICIOS
 
