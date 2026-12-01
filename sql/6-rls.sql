@@ -6,7 +6,7 @@ SET search_path = public AS $$
 	WHERE id = (NULLIF(current_setting('app.user_id', true), ''))::uuid
 	  AND estado = 'ACTIVO';
 $$;
-|
+
 CREATE OR REPLACE FUNCTION sucursal_de_area(p_area uuid) RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public AS $$
