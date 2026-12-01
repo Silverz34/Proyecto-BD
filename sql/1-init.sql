@@ -1,6 +1,8 @@
 CREATE TABLE rol (
 	id SERIAL PRIMARY KEY,
 	nombre VARCHAR(16) NOT NULL UNIQUE
+	CONSTRAINT rol_valido CHECK( nombre IN ('CEO', 'GERENTE', 'RRHH', 'VENTAS', 'CONTADURIA'
+	'EMPLEADO', 'CLIENTE'))
 );
 
 CREATE TABLE sucursal (
@@ -34,10 +36,10 @@ CREATE TABLE usuario (
 	supervisor BOOLEAN,
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-	CHECK (
-		(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL AND (id_rol=1 OR id_rol=4 OR id_rol=6))
-		OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol=2)
-		OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL AND (id_rol=3 OR id_rol=5))
+	CONSTRAINT usuario_forma_chk CHECK (
+		(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL)         -- CEO o cliente
+		OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL)  -- gerente
+		OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL) -- personal de un área
 	)
 );
 
