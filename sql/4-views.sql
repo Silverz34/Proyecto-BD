@@ -74,6 +74,7 @@ WHERE r.nombre = 'CLIENTE';
 CREATE VIEW v_movimiento_detalle WITH (security_invoker = true) AS
 SELECT mi.id, mi.created_at,
 		s.id AS sucursal,
+		s.nombre AS sucursal,
        a.nombre AS area,
        mc.nombre AS movimiento, mc.tipo,
        mi.costo, mi.motivo
