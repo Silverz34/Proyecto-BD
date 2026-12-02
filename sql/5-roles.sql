@@ -53,12 +53,16 @@ GRANT SELECT ON movimiento_interno, movimiento_catalogo TO rol_contaduria;
 GRANT UPDATE (costo, motivo) ON movimiento_interno TO rol_contaduria;
 GRANT SELECT ON v_movimiento_detalle, v_movimientos_area TO rol_contaduria;
 GRANT INSERT (id_area, id_movimiento, costo, motivo) ON movimiento_interno TO rol_contaduria;
+GRANT DELETE ON movimiento_interno TO rol_contaduria;
 
 --gerente
 GRANT SELECT ON venta, detalles_venta, servicio, paquete, contenido_paquete, movimiento_interno, movimiento_catalogo TO rol_gerente;
 GRANT SELECT ON v_sucursal,v_area, v_venta_resumen, v_detalle_venta,
                 v_paquete_servicio, v_contenido_paquete, v_movimiento_detalle, v_movimientos_area TO rol_gerente;
+GRANT DELETE ON venta TO rol_ventas, rol_gerente;
+
 
 --Ceo
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO rol_ceo;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO rol_ceo;
+GRANT DELETE ON ALL TABLES IN SCHEMA public TO rol_ceo;
