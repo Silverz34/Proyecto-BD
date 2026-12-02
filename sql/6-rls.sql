@@ -66,7 +66,9 @@ CREATE POLICY usuario_sucursal ON usuario FOR SELECT TO rol_rrhh, rol_gerente
 
 -- ventas ve a todos los clientes
 CREATE POLICY usuario_clientes_ventas ON usuario FOR SELECT TO rol_ventas
-	USING (id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
+	USING (
+		usuario_actual() IS NOT NULL
+		AND id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
 
 -- el gerente ve a los clientes con ventas en su sucursal (el RLS de venta ya filtra)
 CREATE POLICY usuario_clientes_gerente ON usuario FOR SELECT TO rol_gerente
@@ -123,11 +125,19 @@ CREATE POLICY usuario_edicion_rrhh ON usuario FOR UPDATE TO rol_rrhh
 
 -- Ventas: alta y edición de clientes (solo filas con rol CLIENTE)
 CREATE POLICY usuario_alta_cliente ON usuario FOR INSERT TO rol_ventas
-	WITH CHECK (id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
+	WITH CHECK (
+		usuario_actual() IS NOT NULL
+		AND id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
+
 
 CREATE POLICY usuario_edicion_cliente ON usuario FOR UPDATE TO rol_ventas
-	USING (id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'))
-	WITH CHECK (id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
+	USING (
+		usuario_actual() IS NOT NULL
+		AND id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE')
+	)
+	WITH CHECK (
+		usuario_actual() IS NOT NULL
+		AND id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
 
 -- Ventas: crear ventas en su sucursal
 CREATE POLICY venta_alta ON venta FOR INSERT TO rol_ventas
