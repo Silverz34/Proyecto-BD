@@ -12,6 +12,13 @@ CREATE ROLE rol_ceo NOLOGIN IN ROLE rol_empleado;
 CREATE ROLE api_user LOGIN NOINHERIT NOBYPASSRLS;
 GRANT rol_empleado, rol_ventas, rol_rrhh, rol_contaduria, rol_gerente, rol_ceo TO api_user;
 
+-- Usuario para la autorización de usuario
+CREATE ROLE rol_auth NOLOGIN;
+GRANT rol_auth TO api_user;
+GRANT SELECT (id, correo, contrasena, estado, id_rol) ON usuario TO rol_auth;
+GRANT SELECT ON rol TO rol_auth;
+GRANT UPDATE (contrasena, modified_at) ON usuario TO rol_auth;
+
 -- Cerrar el acceso x defecto de Supabase
 DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN

@@ -52,6 +52,9 @@ CREATE POLICY area_sucursal ON area FOR SELECT TO rol_empleado
 	USING (id_sucursal = sucursal_actual());
 
 -- POLITICAS DE USUARIOS (ROLES)
+-- El usuario de auth puede ver todos los usuarios
+CREATE POLICY lectura_auth ON usuario FOR SELECT TO rol_auth USING (true);
+
 -- cada quien se ve a sí mismo
 CREATE POLICY usuario_propio ON usuario FOR SELECT TO rol_empleado
 	USING (id = usuario_actual());
