@@ -166,3 +166,12 @@ CREATE POLICY detalles_venta_edicion ON detalles_venta FOR UPDATE TO rol_ventas
 -- Contaduría: registrar movimientos de su sucursal
 CREATE POLICY movimiento_alta_contaduria ON movimiento_interno FOR INSERT TO rol_contaduria
 	WITH CHECK (sucursal_de_area(id_area) = sucursal_actual());
+
+CREATE POLICY venta_borrar_ventas ON venta FOR DELETE TO rol_ventas
+    USING (id_sucursal = sucursal_actual() AND estado <> 'REALIZADO');
+
+CREATE POLICY venta_borrar_gerente ON venta FOR DELETE TO rol_gerente
+    USING (id_sucursal = sucursal_actual() AND estado <> 'REALIZADO');
+
+CREATE POLICY movimiento_borrar_contaduria ON movimiento_interno FOR DELETE TO rol_contaduria
+    USING (sucursal_de_area(id_area) = sucursal_actual());
