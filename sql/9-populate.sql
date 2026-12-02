@@ -17,10 +17,10 @@ INSERT INTO sucursal (id, nombre, ubicacion) VALUES
 ('a0000000-0000-0000-0000-000000000002', 'Sucursal Sur', 'CDMX Sur');
 
 -- 3. Insertar áreas
-INSERT INTO area (id, id_sucursal, nombre) VALUES 
-('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Atención a Clientes Norte'),
-('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'Soporte Técnico Norte'),
-('b0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000002', 'Atención a Clientes Sur');
+INSERT INTO area (id, id_sucursal, nombre, tipo) VALUES
+('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Atención a Clientes Norte', 'VENTAS'),
+('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'Soporte Técnico Norte', 'OTRO'),
+('b0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000002', 'Atención a Clientes Sur', 'VENTAS');
 
 -- 4. Insertar usuarios (Respetando el CHECK compuesto de sucursal, area y supervisor)
 INSERT INTO usuario (id, id_rol, nombre, correo, telefono, contrasena, salario, estado, id_sucursal, id_area, supervisor) VALUES 
