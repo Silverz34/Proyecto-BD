@@ -25,13 +25,14 @@ INSERT INTO area (id, id_sucursal, nombre) VALUES
 -- 4. Insertar usuarios (Respetando el CHECK compuesto de sucursal, area y supervisor)
 INSERT INTO usuario (id, id_rol, nombre, correo, telefono, contrasena, salario, estado, id_sucursal, id_area, supervisor) VALUES 
 -- CEO (id_sucursal IS NULL, id_area IS NULL, supervisor IS NULL)
-('c0000000-0000-0000-0000-000000000001', 4, 'Carlos Slim', 'ceo@empresa.com', '5512345678', 'password123', 150000.00, 'ACTIVO', NULL, NULL, NULL),
+-- Hashes DE PRUEBA
+('c0000000-0000-0000-0000-000000000001', 4, 'Carlos Slim', 'ceo@empresa.com', '5512345678', '$argon2id$v=19$m=19456,t=2,p=1$ai8zcG5zVXZTS2VIekp5ZzRkYnRDQQ$EGM2YWRia5ysmlwYv0GnuM8HaUBoXk/sPhI19pM7d5w', 150000.00, 'ACTIVO', NULL, NULL, NULL),
 
 -- Administrador (id_sucursal IS NULL, id_area IS NULL, supervisor IS NULL)
 ('c0000000-0000-0000-0000-000000000002', 1, 'Ana Admin', 'admin@empresa.com', '5587654321', 'adminsecure89', 40000.00, 'ACTIVO', NULL, NULL, NULL),
 
 -- Gerente de Sucursal Norte (id_sucursal IS NOT NULL, id_area IS NULL, supervisor IS NULL)
-('c0000000-0000-0000-0000-000000000003', 2, 'Luis Gerente', 'gerente.norte@empresa.com', '5500112233', 'gerentepass', 35000.00, 'ACTIVO', 'a0000000-0000-0000-0000-000000000001', NULL, NULL),
+('c0000000-0000-0000-0000-000000000003', 2, 'Luis Gerente', 'gerente.norte@empresa.com', '5500112233', '$argon2id$v=19$m=19456,t=2,p=1$OVdPRTZCdjFyeXRsUnRacnlrS2taQQ$RlOwM9lUj94VKfM9aIMH57GiQXvzLcus4O9mdVDodwI', 35000.00, 'ACTIVO', 'a0000000-0000-0000-0000-000000000001', NULL, NULL),
 
 -- Supervisor de Área (id_sucursal IS NULL, id_area IS NOT NULL, supervisor IS NOT NULL)
 ('c0000000-0000-0000-0000-000000000004', 3, 'María Supervisor', 'sup.atencion@empresa.com', '5544332211', 'superpass', 25000.00, 'ACTIVO', NULL, 'b0000000-0000-0000-0000-000000000001', TRUE),
