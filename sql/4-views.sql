@@ -73,7 +73,6 @@ WHERE r.nombre = 'CLIENTE';
 -- Movimientos internos con su tipo (contaduría)
 CREATE VIEW v_movimiento_detalle WITH (security_invoker = true) AS
 SELECT mi.id, mi.created_at,
-		s.id AS sucursal,
 		s.nombre AS sucursal,
        a.nombre AS area,
        mc.nombre AS movimiento, mc.tipo,
