@@ -53,7 +53,8 @@ CREATE VIEW v_venta_resumen WITH (security_invoker = true) AS
 SELECT v.id, v.created_at, v.estado,
        s.nombre AS sucursal,
        c.nombre AS cliente,
-       COALESCE(SUM(dv.cantidad * dv.precio), 0) AS total
+       COALESCE(SUM(dv.cantidad * dv.precio), 0) AS total,
+       v.id_cliente
 FROM venta v
 JOIN sucursal s ON s.id = v.id_sucursal
 JOIN usuario c ON c.id = v.id_cliente
