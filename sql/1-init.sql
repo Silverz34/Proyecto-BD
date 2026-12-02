@@ -14,7 +14,7 @@ CREATE TABLE sucursal (
 CREATE TABLE area (
 	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 	id_sucursal UUID NOT NULL REFERENCES sucursal(id),
-	nombre VARCHAR(64) NOT NULL UNIQUE,
+	nombre VARCHAR(64) NOT NULL,
 	tipo VARCHAR(32) NOT NULL DEFAULT 'OTRO' CHECK(tipo IN ('RRHH', 'VENTAS', 'CONTADURIA', 'OTRO')),
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -24,7 +24,7 @@ CREATE TABLE area (
 CREATE TABLE usuario (
 	id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 	id_rol INTEGER NOT NULL REFERENCES rol(id),
-	nombre VARCHAR(64) NOT NULL UNIQUE CHECK (TRIM(nombre) <> ''),
+	nombre VARCHAR(64) NOT NULL CHECK (TRIM(nombre) <> ''),
 	correo VARCHAR(64) NOT NULL UNIQUE CHECK (correo ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
 	telefono VARCHAR(10) NOT NULL CHECK (telefono ~ '^[0-9]{10}$'),
 	contrasena VARCHAR(125) CHECK (contrasena IS NULL OR (TRIM(contrasena) <> '' AND LENGTH(contrasena) >= 8)),
