@@ -6,8 +6,9 @@ INSERT INTO rol (id, nombre) VALUES
 (3, 'CEO'),
 (4, 'VENTAS'),
 (5, 'EMPLEADO'),
-(6, 'CLIENTE'),
-(7, 'CONTADURIA');
+(6, 'SUPERVISOR'),
+(7, 'CLIENTE'),
+(8, 'CONTADURIA');
 
 -- Reiniciar la secuencia de rol si se llegan a insertar más en el futuro
 SELECT setval(pg_get_serial_sequence('rol', 'id'), coalesce(max(id), 1), max(id) IS NOT null) FROM rol;

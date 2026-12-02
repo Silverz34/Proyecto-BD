@@ -4,13 +4,13 @@ ALTER TABLE area    DROP CONSTRAINT IF EXISTS area_nombre_key;
 
 -- rol SUPERVISOR <-> supervisor=true ; rol EMPLEADO <-> supervisor=false
 ALTER TABLE usuario ADD CONSTRAINT chk_usuario_supervisor_rol CHECK (
-    id_rol NOT IN (3, 5)
-    OR (id_rol = 3 AND supervisor IS TRUE)
-    OR (id_rol = 5 AND supervisor IS FALSE)
+    id_rol NOT IN (6, 7)
+    OR (id_rol = 6 AND supervisor IS TRUE)
+    OR (id_rol = 7 AND supervisor IS FALSE)
 );
 -- el personal siempre debe poder iniciar sesión (los clientes no)
 ALTER TABLE usuario ADD CONSTRAINT chk_usuario_password_personal
-    CHECK (id_rol = 6 OR contrasena IS NOT NULL);
+    CHECK (id_rol = 7 OR contrasena IS NOT NULL);
 
 CREATE INDEX IF NOT EXISTS idx_detalles_servicio ON detalles_venta(id_servicio);
 CREATE INDEX IF NOT EXISTS idx_detalles_paquete  ON detalles_venta(id_paquete);
