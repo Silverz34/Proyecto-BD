@@ -21,7 +21,10 @@ INSERT INTO area (id, id_sucursal, nombre, tipo) VALUES
 ('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Atención a Clientes Norte', 'VENTAS'),
 ('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'Soporte Técnico Norte', 'OTRO'),
 ('b0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000002', 'Atención a Clientes Sur', 'VENTAS'),
-('b0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001','Contaduría Norte', 'CONTADURIA');
+('b0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000001','Contaduría Norte', 'CONTADURIA'),
+('b0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000001', 'Recursos Humanos Norte', 'RRHH'),
+('b0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000002', 'Recursos Humanos Sur', 'RRHH');
+
 
 -- 4. Insertar usuarios (Respetando el CHECK compuesto de sucursal, area y supervisor)
 INSERT INTO usuario (id, id_rol, nombre, correo, telefono, contrasena, salario, estado, id_sucursal, id_area, supervisor) VALUES
@@ -44,6 +47,8 @@ INSERT INTO usuario (id, id_rol, nombre, correo, telefono, contrasena, salario, 
 -- Clientes (id_sucursal IS NULL, id_area IS NULL, supervisor IS NULL) - Sin salario
 ('c0000000-0000-0000-0000-000000000006', 6, 'Pedro Cliente', 'pedro.cliente@gmail.com', '5577665544', 'clientepass', NULL, 'ACTIVO', NULL, NULL, NULL),
 ('c0000000-0000-0000-0000-000000000007', 6, 'Laura Cliente', 'laura.c@hotmail.com', '5566554433', 'clientepass2', NULL, 'ACTIVO', NULL, NULL, NULL),
+('c0000000-0000-0000-0000-000000000010', 5, 'Rosa RRHH', 'rrhh.norte@empresa.com', '5533221100', '$argon2id$v=19$m=19456,t=2,p=1$Gsdvsu7XhxGhhLWbVLEGYg$D56ZeWLiKo77gLauwUtJgmldHKf+vWj9mwoPM84GB5', 20000.0, 'ACTIVO', NULL, 'b0000000-0000-0000-0000-000000000005', FALSE),
+('c0000000-0000-0000-0000-000000000020', 3, 'Patricia Supervisor RRHH', 'sup.rrhh.norte@empresa.com', '5522110002', '$argon2id$v=19$m=19456,t=2,p=1$Gsdvsu7XhxGhhLWbVLEGYg$D56ZeWLiKo77gLauwUtJgmldHKf+vWj9mwoPM84GB5Q', 26000.00, 'ACTIVO', NULL, 'b0000000-0000-0000-0000-000000000005', TRUE),
 ('c0000000-0000-0000-0000-000000000008', 5, 'Carla Contadora','contaduria.norte@empresa.com', '5511223344', 'contapass123', 22000.00,'ACTIVO', NULL, 'b0000000-0000-0000-0000-000000000004', FALSE);
 
 -- 5. Insertar movimientos del catálogo
