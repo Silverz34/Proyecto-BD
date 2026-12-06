@@ -6,6 +6,9 @@ CREATE ROLE rol_rrhh NOLOGIN IN ROLE rol_empleado;
 CREATE ROLE rol_contaduria NOLOGIN IN ROLE rol_empleado;
 CREATE ROLE rol_gerente NOLOGIN IN ROLE rol_empleado;
 CREATE ROLE rol_ceo NOLOGIN IN ROLE rol_empleado;
+CREATE ROLE rol_supervisor NOLOGIN IN ROLE rol_empleado;
+
+
 
 -- usuario de conexion a la API:
 -- Sin permisos propios, sirve para cambiar entre roles
@@ -69,3 +72,5 @@ GRANT SELECT ON v_sucursal,v_area, v_venta_resumen, v_detalle_venta,
 --Ceo
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO rol_ceo;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO rol_ceo;
+
+GRANT rol_supervisor TO api_user;
