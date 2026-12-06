@@ -1,3 +1,15 @@
+DROP TABLE IF EXISTS rol CASCADE;
+DROP TABLE IF EXISTS sucursal CASCADE;
+DROP TABLE IF EXISTS area CASCADE;
+DROP TABLE IF EXISTS usuario CASCADE;
+DROP TABLE IF EXISTS movimiento_catalogo CASCADE;
+DROP TABLE IF EXISTS movimiento_interno CASCADE;
+DROP TABLE IF EXISTS venta CASCADE;
+DROP TABLE IF EXISTS servicio CASCADE;
+DROP TABLE IF EXISTS paquete CASCADE;
+DROP TABLE IF EXISTS contenido_paquete CASCADE;
+DROP TABLE IF EXISTS detalles_venta CASCADE;
+
 CREATE TABLE rol (
 	id SERIAL PRIMARY KEY,
 	nombre VARCHAR(16) NOT NULL UNIQUE
@@ -36,10 +48,17 @@ CREATE TABLE usuario (
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	CHECK (
-		(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL AND (id_rol=1 OR id_rol=4 OR id_rol=6))
-		OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol=2)
-		OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL AND (id_rol=3 OR id_rol=5))
-	)
+			(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol IN (3, 5))
+			OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol = 1)
+			OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL AND id_rol IN (2, 4))
+		),
+		CONSTRAINT chk_usuario_supervisor_rol CHECK (
+			id_rol NOT IN (2, 4)
+			OR (id_rol = 2 AND supervisor IS TRUE)
+			OR (id_rol = 4 AND supervisor IS FALSE)
+		),
+		CONSTRAINT chk_usuario_password_personal
+			CHECK (id_rol = 5 OR contrasena IS NOT NULL)
 );
 
 CREATE TABLE movimiento_catalogo (
