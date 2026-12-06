@@ -31,10 +31,9 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION usuario_actual(), sucursal_de_area(uuid), sucursal_actual(),
                            area_actual(), es_supervisor() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION usuario_actual(), sucursal_de_area(uuid), sucursal_actual(),
-                          area_actual(), es_supervisor() TO rol_empleado;
+GRANT EXECUTE ON FUNCTION usuario_actual() TO rol_auth;
 
--- Activar RLS en todas las tablas y dar acceso total (sin borrar) al CEO
+-- Activar RLS en todas las tablas y dar acceso total (incluye borrrar) al CEO
 DO $$
 DECLARE t text;
 BEGIN
@@ -50,10 +49,15 @@ CREATE POLICY sucursal_propia ON sucursal FOR SELECT TO rol_empleado
 	USING (id = sucursal_actual());
 CREATE POLICY area_sucursal ON area FOR SELECT TO rol_empleado
 	USING (id_sucursal = sucursal_actual());
+CREATE POLICY rol_lectura_auth  ON rol  FOR SELECT TO rol_auth USING (true);
+CREATE POLICY area_lectura_auth ON area FOR SELECT TO rol_auth USING (true);
 
 -- POLITICAS DE USUARIOS (ROLES)
--- El usuario de auth puede ver todos los usuarios
+-- El usuario de auth puede ver todos los uuarios
 CREATE POLICY lectura_auth ON usuario FOR SELECT TO rol_auth USING (true);
+CREATE POLICY auth_cambiar_contrasena ON usuario FOR UPDATE TO rol_auth
+    USING (id = usuario_actual())
+    WITH CHECK (id = usuario_actual());
 
 -- cada quien se ve a sí mismo
 CREATE POLICY usuario_propio ON usuario FOR SELECT TO rol_empleado
@@ -114,7 +118,7 @@ CREATE POLICY movimiento_editar_contaduria ON movimiento_interno FOR UPDATE TO r
 CREATE POLICY usuario_alta_rrhh ON usuario FOR INSERT TO rol_rrhh
 	WITH CHECK (
 		sucursal_de_area(id_area) = sucursal_actual()
-		AND id_rol IN (SELECT id FROM rol WHERE nombre IN ('EMPLEADO', 'RRHH', 'CONTADURIA', 'VENTAS'))
+		AND id_rol IN (SELECT id FROM rol WHERE nombre IN ('EMPLEADO', 'SUPERVISOR'))
 	);
 
 CREATE POLICY usuario_edicion_rrhh ON usuario FOR UPDATE TO rol_rrhh
@@ -159,3 +163,21 @@ CREATE POLICY detalles_venta_edicion ON detalles_venta FOR UPDATE TO rol_ventas
 -- Contaduría: registrar movimientos de su sucursal
 CREATE POLICY movimiento_alta_contaduria ON movimiento_interno FOR INSERT TO rol_contaduria
 	WITH CHECK (sucursal_de_area(id_area) = sucursal_actual());
+
+
+--	===== POLITICAS DE BORRADO ====
+
+CREATE POLICY usuario_baja_rrhh ON usuario FOR DELETE TO rol_rrhh
+    USING (id_area IS NOT NULL AND sucursal_de_area(id_area) = sucursal_actual() AND id <> usuario_actual()
+           AND id_rol IN (SELECT id FROM rol WHERE nombre IN ('EMPLEADO', 'SUPERVISOR')));
+CREATE POLICY usuario_baja_cliente ON usuario FOR DELETE TO rol_ventas
+    USING (id_rol IN (SELECT id FROM rol WHERE nombre = 'CLIENTE'));
+
+-- detalles_venta se borra por ON DELETE CASCADE
+CREATE POLICY venta_borrar_ventas ON venta FOR DELETE TO rol_ventas
+    USING (id_sucursal = sucursal_actual() AND estado <> 'REALIZADO');
+CREATE POLICY venta_borrar_gerente ON venta FOR DELETE TO rol_gerente
+    USING (id_sucursal = sucursal_actual() AND estado <> 'REALIZADO');
+
+CREATE POLICY movimiento_borrar_contaduria ON movimiento_interno FOR DELETE TO rol_contaduria
+    USING (sucursal_de_area(id_area) = sucursal_actual());
