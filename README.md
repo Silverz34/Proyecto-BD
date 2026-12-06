@@ -85,20 +85,20 @@ Cada área registra movimientos (`COMPRA` o `VENTA`) tomados de un catálogo, co
 
 ## 4. Reglas de negocio y errores esperados
 
-| Regla | Mecanismo | Código PostgreSQL | Respuesta sugerida en la API |
-| :--- | :--- | :--- | :--- |
-| Forma del usuario según su rol (sucursal / área / supervisor) | `CHECK` en `usuario` | `23514` | `400` — Asignación organizacional inválida |
-| `SUPERVISOR` ⇔ `supervisor = TRUE`; `EMPLEADO` ⇔ `FALSE` | `CHECK chk_usuario_supervisor_rol` | `23514` | `400` |
-| El personal siempre tiene contraseña | `CHECK chk_usuario_password_personal` | `23514` | `400` |
-| Un solo gerente por sucursal / un solo supervisor por área / correo único | Índices únicos | `23505` | `409 Conflict` |
-| Un renglón lleva servicio **o** paquete | `CHECK` en `detalles_venta` | `23514` | `400` |
-| `venta.id_cliente` debe ser un `CLIENTE` | Trigger `validar_venta` | `23514` | `400` — El usuario no es cliente |
-| No cerrar (`REALIZADO`) una venta sin renglones | Trigger `validar_venta` | `23514` | `400` — Agregue al menos un concepto |
-| El precio del renglón sale del catálogo | Trigger `fijar_precio_detalle` | — | — |
-| `modified_at` se actualiza solo | Triggers `trg_*_modified` | — | — |
-| No borrar un cliente que ya tiene ventas | FK `venta.id_cliente` | `23503` | `409` — Conserve el historial |
-| Columna o tabla sin permiso | `GRANT` | `42501` | `403 Forbidden` |
-| Fila fuera de la sucursal / área del usuario | `RLS` | `42501` al escribir; 0 filas al leer o actualizar | `403` / `404` |
+| Regla | Mecanismo | Código PostgreSQL | 
+| :--- | :--- | :--- | 
+| Forma del usuario según su rol (sucursal / área / supervisor) | `CHECK` en `usuario` | `23514` |
+| `SUPERVISOR` ⇔ `supervisor = TRUE`; `EMPLEADO` ⇔ `FALSE` | `CHECK chk_usuario_supervisor_rol` | `23514` |
+| El personal siempre tiene contraseña | `CHECK chk_usuario_password_personal` | `23514` | 
+| Un solo gerente por sucursal / un solo supervisor por área / correo único | Índices únicos | `23505` |
+| Un renglón lleva servicio **o** paquete | `CHECK` en `detalles_venta` | `23514` |
+| `venta.id_cliente` debe ser un `CLIENTE` | Trigger `validar_venta` | `23514` |
+| No cerrar (`REALIZADO`) una venta sin renglones | Trigger `validar_venta` | `23514` |
+| El precio del renglón sale del catálogo | Trigger `fijar_precio_detalle` | — | 
+| `modified_at` se actualiza solo | Triggers `trg_*_modified` | — | 
+| No borrar un cliente que ya tiene ventas | FK `venta.id_cliente` | `23503`| 
+| Columna o tabla sin permiso | `GRANT` | `42501` |
+| Fila fuera de la sucursal / área del usuario | `RLS` | `42501` al escribir; 0 filas al leer o actualizar |
 
 ---
 
@@ -131,7 +131,6 @@ Todos son `NOLOGIN` y heredan de `rol_empleado`, excepto `rol_auth`. La API se c
 | Personal en área `VENTAS` | `area.tipo = VENTAS` | `rol_ventas` |
 | Personal en área `CONTADURIA` | `area.tipo = CONTADURIA` | `rol_contaduria` |
 | Supervisor / empleado de otra área | `area.tipo = OTRO` | `rol_supervisor` / `rol_empleado` |
-| `ADMINISTRADOR` | rol `ADMINISTRADOR` | Sin rol PostgreSQL propio; definir en la API |
 
 ---
 

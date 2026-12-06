@@ -48,17 +48,17 @@ CREATE TABLE usuario (
 	created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	modified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	CHECK (
-		(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL AND (id_rol=1 OR id_rol=4 OR id_rol=6))
-		OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol=2)
-		OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL AND (id_rol=3 OR id_rol=5))
-	),
-	CONSTRAINT chk_usuario_supervisor_rol CHECK (
-			id_rol NOT IN (3, 5)
-			OR (id_rol = 3 AND supervisor IS TRUE)
-			OR (id_rol = 5 AND supervisor IS FALSE)
+			(id_sucursal IS NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol IN (3, 5))
+			OR (id_sucursal IS NOT NULL AND id_area IS NULL AND supervisor IS NULL AND id_rol = 1)
+			OR (id_sucursal IS NULL AND id_area IS NOT NULL AND supervisor IS NOT NULL AND id_rol IN (2, 4))
 		),
-	CONSTRAINT chk_usuario_password_personal
-			CHECK (id_rol = 6 OR contrasena IS NOT NULL)
+		CONSTRAINT chk_usuario_supervisor_rol CHECK (
+			id_rol NOT IN (2, 4)
+			OR (id_rol = 2 AND supervisor IS TRUE)
+			OR (id_rol = 4 AND supervisor IS FALSE)
+		),
+		CONSTRAINT chk_usuario_password_personal
+			CHECK (id_rol = 5 OR contrasena IS NOT NULL)
 );
 
 CREATE TABLE movimiento_catalogo (
