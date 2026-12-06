@@ -1,100 +1,243 @@
-# Base de Datos Corporativa (`empresa_bd`)
+# Base de Datos Corporativa Multisucursal
 
-Base de datos multisucursal en **PostgreSQL 16** con seguridad aplicada directamente en el motor mediante **RBAC** (permisos granulares por tabla/columna) y **Row-Level Security (`RLS`)** para aislamiento por sucursal y área.
+Base de datos en **PostgreSQL 16** (compatible con Supabase) para una empresa con sucursales, áreas, personal, clientes, ventas de servicios/paquetes y movimientos financieros internos.
+
+La seguridad vive en el motor, en dos capas:
+
+- **RBAC con permisos por columna (`GRANT`):** qué columnas puede leer o escribir cada rol.
+- **Row-Level Security (`RLS`):** qué filas ve cada usuario, según su sucursal y su área.
 
 ---
 
-## 1. Estructura del Proyecto
+## 1. Estructura del proyecto
 
 ```text
 Proyecto-BD/
-├── sql/
-│   ├── 1-init.sql          # Tipos ENUM, tablas principales y llaves foráneas
-│   ├── 2-contrainsts.sql   # Reglas de integridad (CHECK) y unicidad compuesta
-│   ├── 3-trigger.sql       # Validación de roles/jerarquía, precios y cierre de ventas
-│   ├── 4-views.sql         # Vistas de negocio con security_invoker = true
-│   ├── 5-populate.sql      # Datos iniciales equilibrados (Norte/Sur) con hashes Argon2id
-│   ├── 6-roles.sql         # Roles de negocio (NOLOGIN), api_user y matriz GRANT
-│   ├── 7-rls.sql           # Funciones de contexto y políticas de aislamiento RLS
-│   ├── 8-api-password.sh   # Asigna la contraseña de api_user desde variables de entorno
-│   └── 9-auth.sql          # Función SECURITY DEFINER para validación de login
-├── .env                    # Variables locales (no versionado)
-├── .env.example            # Plantilla de configuración de entorno
-└── docker-compose.yml      # Orquestación del contenedor PostgreSQL 16
+├── supabase/migrations/            # Se ejecutan en orden alfabético
+│   ├── 20261202000001_init.sql         # Tablas, llaves y CHECK de forma del usuario
+│   ├── 20261202000002_contrainsts.sql  # Índices y unicidad parcial (1 gerente/sucursal, 1 supervisor/área)
+│   ├── 20261202000003_trigger.sql      # Auditoría de fechas, precio de venta y validación de ventas
+│   ├── 20261202000004_views.sql        # Vistas de negocio con security_invoker = true
+│   ├── 20261202000005_roles.sql        # Roles NOLOGIN, api_user, rol_auth y matriz GRANT
+│   ├── 20261202000006_rls.sql          # Funciones de contexto y políticas RLS
+│   └── 20261202000008_populate.sql     # Datos de prueba (Norte / Sur)
+├── 7-api-password.sh               # Asigna la contraseña de api_user (ver sección 8)
+├── docker-compose.yml              # Contenedor PostgreSQL 16
+├── .env.example                    # Plantilla de variables de entorno
+└── docs/diagrama-er.jpeg           # Diagrama entidad-relación
 ```
 
 ---
 
-## 2. Diagrama Entidad-Relación (ERD)
-![Diagrama Entidad-Relación de la Base de Datos](./docs/diagrama-er.jpeg)
+## 2. Diagrama Entidad-Relación
+
+![Diagrama Entidad-Relación](./docs/diagrama-er.jpeg)
 
 ---
 
-## 3. Catálogo de Vistas y Funciones para la API
+## 3. Modelo de negocio
 
-Todas las vistas operan con `security_invoker = true`, respetando automáticamente las políticas RLS del rol activo en la transacción.
+### Estructura de la empresa
 
-| Objeto SQL | Tipo | Roles con Acceso | Propósito y Uso en Backend |
+- Una **sucursal** tiene varias **áreas**. El nombre de un área es único dentro de su sucursal.
+- Cada área tiene un **tipo** (`RRHH`, `VENTAS`, `CONTADURIA` u `OTRO`) que define a qué función pertenece su personal.
+- Una sucursal tiene **un solo gerente** y un área tiene **un solo supervisor**. Ambas reglas las garantizan índices únicos parciales.
+
+### Quién es quién (tabla `usuario`)
+
+Todos los usuarios viven en una sola tabla. Un `CHECK` fija qué campos lleva cada tipo de usuario:
+
+| Rol (`rol.nombre`, id) | `id_sucursal` | `id_area` | `supervisor` | Contraseña / salario |
+| :--- | :---: | :---: | :---: | :--- |
+| `ADMINISTRADOR` (1), `CEO` (4) | NULL | NULL | NULL | Contraseña obligatoria |
+| `GERENTE` (2) | **sí** | NULL | NULL | Contraseña obligatoria |
+| `SUPERVISOR` (3) | NULL (se deduce del área) | **sí** | `TRUE` | Contraseña obligatoria |
+| `EMPLEADO` (5) | NULL (se deduce del área) | **sí** | `FALSE` | Contraseña obligatoria |
+| `CLIENTE` (6) | NULL | NULL | NULL | Sin contraseña ni salario |
+
+> Los ids 3, 5 y 6 están fijos en los `CHECK` `chk_usuario_supervisor_rol` y `chk_usuario_password_personal`. Si se agregan roles nuevos, deben usar ids posteriores al 6.
+
+### El supervisor
+
+El supervisor no es una tabla aparte: es un usuario con rol `SUPERVISOR` y `supervisor = TRUE` dentro de un área. Su alcance es **su área**:
+
+- Ve a todos los usuarios de su área.
+- Cambia el `estado` (`ACTIVO`, `BAJA`, `PAUSADO`) de su equipo, nunca el suyo.
+- No puede modificar ninguna otra columna: el `GRANT` solo le permite `estado`.
+- Un supervisor lidera **una** sola área.
+
+### Estado del usuario
+
+`usuario_actual()` solo reconoce usuarios con estado `ACTIVO`. Un usuario en `BAJA` o `PAUSADO` pierde de inmediato el acceso a todas las filas, aunque su sesión siga abierta.
+
+### Ventas
+
+- Una venta pertenece a una sucursal y a un cliente, y pasa por `PENDIENTE`, `REALIZADO` o `CANCELADO`.
+- Cada renglón (`detalles_venta`) apunta a un **servicio** o a un **paquete**, nunca a ambos. El precio se copia del catálogo al momento de insertar.
+- Un **paquete** agrupa servicios mediante `contenido_paquete`.
+- Una venta `REALIZADO` ya no se edita ni se borra desde ventas.
+
+### Movimientos internos
+
+Cada área registra movimientos (`COMPRA` o `VENTA`) tomados de un catálogo, con `costo` y `motivo`.
+
+---
+
+## 4. Reglas de negocio y errores esperados
+
+| Regla | Mecanismo | Código PostgreSQL | Respuesta sugerida en la API |
 | :--- | :--- | :--- | :--- |
-| `obtener_credenciales_login(correo)` | Función (`SECURITY DEFINER`) | `api_user` | Retorna `id`, `nombre`, `contrasena` (Argon2id), `estado` y `rol_pg` para validar el login. |
-| `v_usuario_detalle` | Vista | `rol_empleado`, `rol_rrhh`, `rol_gerente` | Directorio de personal con rol, sucursal y área (oculta `contrasena` y `salario`). |
-| `v_cliente` | Vista | `rol_ventas`, `rol_gerente` | Listado de usuarios con rol `CLIENTE` (`id`, `nombre`, `correo`, `telefono`, `estado`). |
-| `v_sucursal` | Vista | `rol_empleado`, `rol_rrhh`, `rol_gerente`, `rol_contaduria` | Catálogo de sucursales y áreas asignadas. |
-| `v_venta_resumen` | Vista | `rol_ventas`, `rol_gerente` | Cabecera de ventas con `id`, `id_cliente`, `cliente`, `sucursal`, `estado` y `total` calculado. |
-| `v_detalle_venta` | Vista | `rol_ventas`, `rol_gerente` | Renglones de cada venta con nombre de servicio/paquete, cantidad, precio y subtotal. |
-| `v_paquete_detalle` | Vista | `rol_empleado`, `rol_ventas`, `rol_gerente` | Paquetes promocionales junto con el listado de servicios que contienen. |
-| `v_movimiento_interno` | Vista | `rol_contaduria`, `rol_gerente` | Historial financiero interno con tipo (`COMPRA`/`VENTA`), área, sucursal y costo. |
+| Forma del usuario según su rol (sucursal / área / supervisor) | `CHECK` en `usuario` | `23514` | `400` — Asignación organizacional inválida |
+| `SUPERVISOR` ⇔ `supervisor = TRUE`; `EMPLEADO` ⇔ `FALSE` | `CHECK chk_usuario_supervisor_rol` | `23514` | `400` |
+| El personal siempre tiene contraseña | `CHECK chk_usuario_password_personal` | `23514` | `400` |
+| Un solo gerente por sucursal / un solo supervisor por área / correo único | Índices únicos | `23505` | `409 Conflict` |
+| Un renglón lleva servicio **o** paquete | `CHECK` en `detalles_venta` | `23514` | `400` |
+| `venta.id_cliente` debe ser un `CLIENTE` | Trigger `validar_venta` | `23514` | `400` — El usuario no es cliente |
+| No cerrar (`REALIZADO`) una venta sin renglones | Trigger `validar_venta` | `23514` | `400` — Agregue al menos un concepto |
+| El precio del renglón sale del catálogo | Trigger `fijar_precio_detalle` | — | — |
+| `modified_at` se actualiza solo | Triggers `trg_*_modified` | — | — |
+| No borrar un cliente que ya tiene ventas | FK `venta.id_cliente` | `23503` | `409` — Conserve el historial |
+| Columna o tabla sin permiso | `GRANT` | `42501` | `403 Forbidden` |
+| Fila fuera de la sucursal / área del usuario | `RLS` | `42501` al escribir; 0 filas al leer o actualizar | `403` / `404` |
 
 ---
 
-## 4. Reglas de Negocio y Códigos de Error
+## 5. Roles y permisos
 
-El motor valida la integridad de datos mediante `CHECK` constraints (`2-contrainsts.sql`) y triggers (`3-trigger.sql`) antes de confirmar cualquier escritura:
+### Roles de PostgreSQL
 
-| Regla Validada | Mecanismo | Código PostgreSQL | Manejo Sugerido en API |
-| :--- | :--- | :--- | :--- |
-| **Jerarquía de usuario:** `CEO` y `CLIENTE` no llevan sucursal/área; `GERENTE` lleva solo `id_sucursal`; personal operativo lleva solo `id_area`. | `CHECK` (`usuario_forma_chk`) y Trigger | `23514` (`check_violation`) | `400 Bad Request` — Datos de asignación organizacional inválidos. |
-| **Renglón exclusivo (XOR):** Cada detalle de venta debe apuntar a `id_servicio` o `id_paquete`, nunca ambos ni ninguno. | `CHECK` (`detalle_item_xor`) | `23514` (`check_violation`) | `400 Bad Request` — Seleccione un servicio o un paquete por renglón. |
-| **Cliente válido en venta:** `venta.id_cliente` debe pertenecer obligatoriamente a un usuario con rol `CLIENTE`. | Trigger `validar_venta` | `23514` (`check_violation`) | `400 Bad Request` — El usuario seleccionado no es un cliente. |
-| **Cierre de venta con renglones:** No se permite cambiar `venta.estado` a `'REALIZADO'` si no tiene registros en `detalles_venta`. | Trigger `validar_venta` | `23514` (`check_violation`) | `400 Bad Request` — Agregue al menos un concepto antes de cerrar la venta. |
-| **Sin contraseña en clientes:** Los usuarios con rol `CLIENTE` no pueden tener credenciales asignadas. | Trigger `validar_usuario_rol` | `23514` (`check_violation`) | `400 Bad Request` — Los clientes no tienen acceso al sistema. |
-| **Aislamiento por sucursal / permisos:** Intentar consultar columnas restringidas (`salario`) o modificar filas fuera de su sucursal. | `GRANT` y Políticas `RLS` | `42501` (`insufficient_privilege`) / `0 rows` | `403 Forbidden` / `404 Not Found`. |
+Todos son `NOLOGIN` y heredan de `rol_empleado`, excepto `rol_auth`. La API se conecta como `api_user` (`NOINHERIT`, sin permisos propios) y cambia de rol con `SET LOCAL ROLE`.
 
----
-
-## 5. Matriz de Roles y Seguridad (`RBAC` + `RLS`)
-
-* **Control de Credenciales:** Únicamente `rol_rrhh` (dentro de su sucursal) y `rol_ceo` tienen permiso para asignar o renovar contraseñas de empleados.
-
-| Rol PostgreSQL | Alcance RLS | Capacidades Principales |
+| Rol PostgreSQL | Alcance | Qué puede hacer |
 | :--- | :--- | :--- |
-| **`rol_empleado`** | Propio usuario / su área | Lectura de compañeros (sin salarios). Supervisores cambian `estado` de su área. |
-| **`rol_rrhh`** | Su sucursal | Gestión completa de personal operativo de su sucursal (incluye `salario` y `contrasena`). |
-| **`rol_ventas`** | Clientes / su sucursal | Alta y edición de clientes; crear ventas (`PENDIENTE`), editar detalles y borrar ventas no realizadas. |
-| **`rol_contaduria`** | Su sucursal | Registro, edición y eliminación de movimientos internos (`COMPRA` / `VENTA`) de su sucursal. |
-| **`rol_gerente`** | Su sucursal | Supervisión de personal (sin salarios), cambio de estado y borrado de ventas no realizadas. |
-| **`rol_ceo`** | Global | Acceso total de lectura y escritura en toda la empresa. |
+| `rol_auth` | Solo autenticación | Lee `correo`, `contrasena`, `estado`, `id_rol` e `id_area` para el login, lee `rol` y `area(id, tipo)`, y cambia **solo su propia** contraseña. |
+| `rol_empleado` | Él mismo y su sucursal | Ve su sucursal, sus áreas y a sí mismo (sin salarios). Base de todos los demás roles. |
+| `rol_supervisor` | Su área | Hereda `rol_empleado`. Ve a su equipo y cambia su `estado`. |
+| `rol_rrhh` | Su sucursal | Alta, edición y baja de personal (`EMPLEADO` / `SUPERVISOR`). Ve salarios. Asigna la contraseña inicial al dar de alta. |
+| `rol_ventas` | Su sucursal y los clientes | Alta, edición y baja de clientes. Crea ventas y renglones. Edita ventas `PENDIENTE` y borra las que no estén `REALIZADO`. |
+| `rol_contaduria` | Su sucursal | Registra, edita (`costo`, `motivo`) y elimina movimientos internos. |
+| `rol_gerente` | Su sucursal | Consulta ventas, movimientos y estructura. Cambia el estado de ventas y borra las no realizadas. |
+| `rol_ceo` | Global | Lectura, escritura y borrado en todas las tablas. |
+
+### Quién usa qué rol
+
+> **Por confirmar con la API.** La tabla `rol` solo distingue `SUPERVISOR` y `EMPLEADO` para el personal; el tipo de función (RRHH, ventas, contaduría) sale de `area.tipo`. Por eso `rol_auth` puede leer `area.tipo`.
+
+| Usuario | Datos que lee `rol_auth` | Rol PostgreSQL esperado |
+| :--- | :--- | :--- |
+| CEO | rol `CEO` | `rol_ceo` |
+| Gerente | rol `GERENTE` | `rol_gerente` |
+| Personal en área `RRHH` | rol `EMPLEADO` / `SUPERVISOR` + `area.tipo = RRHH` | `rol_rrhh` |
+| Personal en área `VENTAS` | `area.tipo = VENTAS` | `rol_ventas` |
+| Personal en área `CONTADURIA` | `area.tipo = CONTADURIA` | `rol_contaduria` |
+| Supervisor / empleado de otra área | `area.tipo = OTRO` | `rol_supervisor` / `rol_empleado` |
+| `ADMINISTRADOR` | rol `ADMINISTRADOR` | Sin rol PostgreSQL propio; definir en la API |
 
 ---
 
-## 6. Despliegue e Integración con Backend
+## 6. Vistas para la API
 
-### Levantar la base de datos
-```bash
-cp .env.example .env
-docker compose up -d
-# Para reiniciar desde cero y reejecutar sql/: docker compose down -v && docker compose up -d
+Todas usan `security_invoker = true`, así que respetan las políticas RLS del rol activo.
+
+| Vista | Roles con acceso | Qué devuelve |
+| :--- | :--- | :--- |
+| `v_usuario_detalle` | `rol_rrhh` | Personal con rol, sucursal, área y salario (excluye clientes). |
+| `v_empleados_area` | `rol_empleado` y derivados | Personal por área, con su sucursal. |
+| `v_area` | `rol_empleado`, `rol_gerente` | Áreas con su sucursal, el supervisor y el número de empleados. |
+| `v_sucursal` | `rol_rrhh`, `rol_gerente` | Sucursales con sus áreas. |
+| `v_cliente` | `rol_ventas` | Clientes (`id`, `nombre`, `correo`, `telefono`, `estado`). |
+| `v_venta_resumen` | `rol_ventas`, `rol_gerente` | Ventas con cliente, sucursal, estado y total; incluye `id_cliente` e `id_sucursal` para filtrar. |
+| `v_detalle_venta` | `rol_ventas`, `rol_gerente` | Renglones de una venta con concepto, cantidad, precio y subtotal. |
+| `v_paquete_servicio` | `rol_ventas`, `rol_gerente` | Paquetes con los servicios que contienen. |
+| `v_contenido_paquete` | `rol_ventas`, `rol_gerente` | Contenido de cada paquete. |
+| `v_movimiento_detalle` | `rol_contaduria`, `rol_gerente` | Movimientos con sucursal, área, tipo, costo y motivo. |
+| `v_movimientos_area` | `rol_contaduria`, `rol_gerente` | Movimientos agrupados por área. |
+
+`rol_ceo` tiene acceso a todas las vistas.
+
+---
+
+## 7. Flujo de conexión desde la API
+
+La API se conecta como `api_user`. Cada petición se envuelve en una transacción para que el rol y el usuario se limpien al terminar.
+
+**1. Login** — con `rol_auth`:
+
+```sql
+BEGIN;
+SET LOCAL ROLE rol_auth;
+SELECT u.id, u.contrasena, u.estado, r.nombre AS rol, a.tipo AS tipo_area
+FROM usuario u
+JOIN rol r ON r.id = u.id_rol
+LEFT JOIN area a ON a.id = u.id_area
+WHERE u.correo = $1;
+COMMIT;
 ```
 
-### Flujo de conexión desde la API (`api_user`)
-1. **Login (`POST /login`):** El backend consulta el hash mediante `SELECT * FROM obtener_credenciales_login($1);` y valida la contraseña con **Argon2id**. *(Contraseña de prueba en `5-populate.sql`: `Password123!`)*.
-2. **Peticiones autenticadas:** Cada consulta debe envolverse en una transacción aislada usando **`SET LOCAL`**:
+La API valida el hash con **Argon2id** y decide el rol PostgreSQL de la sesión.
+
+**2. Peticiones autenticadas** — con el rol de negocio:
 
 ```sql
 BEGIN;
 SET LOCAL ROLE rol_ventas;
-SET LOCAL app.user_id = 'c0000000-0000-0000-0000-000000000009';
+SELECT set_config('app.user_id', $1, true);  -- acepta parámetros, a diferencia de SET LOCAL
 
 SELECT * FROM v_venta_resumen;
-COMMIT; -- Limpia el contexto y devuelve la conexión limpia al pool
+COMMIT;
 ```
+
+**3. Cambio de contraseña** — con `rol_auth` y `app.user_id` fijado. Solo se puede actualizar la fila del propio usuario:
+
+```sql
+BEGIN;
+SET LOCAL ROLE rol_auth;
+SELECT set_config('app.user_id', $1, true);
+UPDATE usuario SET contrasena = $2 WHERE id = $1;
+COMMIT;
+```
+
+---
+
+## 8. Despliegue
+
+### Local con Docker
+
+```bash
+cp .env.example .env
+docker compose up -d
+# Reiniciar desde cero y volver a ejecutar las migraciones:
+docker compose down -v && docker compose up -d
+```
+
+Las migraciones solo corren cuando el volumen está vacío.
+
+`api_user` se crea sin contraseña. Asígnala con el script (usa `API_DB_PASSWORD` de `.env`) o a mano:
+
+```sql
+ALTER ROLE api_user PASSWORD 'tu_contraseña';
+```
+
+### Supabase
+
+Ejecuta los archivos de `supabase/migrations/` en orden. Después asigna la contraseña de `api_user` desde el SQL Editor. El archivo de roles revoca el acceso por defecto de `anon` y `authenticated` sobre las tablas.
+
+---
+
+## 9. Datos de prueba
+
+El archivo `populate` crea dos sucursales (Norte y Sur) y estas cuentas:
+
+| Correo | Rol | Área o sucursal |
+| :--- | :--- | :--- |
+| `ceo@empresa.com` | CEO | — |
+| `admin@empresa.com` | ADMINISTRADOR | — |
+| `gerente.norte@empresa.com` | GERENTE | Sucursal Norte |
+| `sup.atencion@empresa.com` | SUPERVISOR | Atención a Clientes Norte (`VENTAS`) |
+| `juan.emp@empresa.com` | EMPLEADO | Atención a Clientes Norte (`VENTAS`) |
+| `sup.rrhh.norte@empresa.com` | SUPERVISOR | Recursos Humanos Norte (`RRHH`) |
+| `rrhh.norte@empresa.com` | EMPLEADO | Recursos Humanos Norte (`RRHH`) |
+| `contaduria.norte@empresa.com` | EMPLEADO | Contaduría Norte (`CONTADURIA`) |
+| `pedro.cliente@gmail.com`, `laura.c@hotmail.com` | CLIENTE | — |
+
+Las contraseñas son solo de prueba. Cámbialas antes de cualquier despliegue real.

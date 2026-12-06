@@ -31,6 +31,8 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION usuario_actual(), sucursal_de_area(uuid), sucursal_actual(),
                            area_actual(), es_supervisor() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION usuario_actual(), sucursal_de_area(uuid), sucursal_actual(),
+            area_actual(), es_supervisor() TO rol_empleado;
 GRANT EXECUTE ON FUNCTION usuario_actual() TO rol_auth;
 
 -- Activar RLS en todas las tablas y dar acceso total (incluye borrrar) al CEO
